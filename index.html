@@ -1,1 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OTIS Ocorrências – Gestão de ocorrências em elevadores</title>
+<style>
+  :root{
+    --paper:#f4f6f8; --card:#ffffff; --ink:#1c2733; --muted:#5d6b78; --line:#d8dee4;
+    --steel:#1f4e79; --steel-d:#163a5b;
+    --crit:#b3261e; --alta:#c25e00; --media:#8a6d00; --baixa:#4a6572; --ok:#2e7d4f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+  header{background:var(--steel-d);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
+  header h1{font-size:1.15rem;margin:0;font-weight:600}
+  header p{margin:0;font-size:.85rem;opacity:.8}
+  nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+  nav button{background:transparent;border:0;color:#cfe0f0;padding:9px 14px;border-radius:6px;font:inherit;cursor:pointer}
+  nav button:hover{background:rgba(255,255,255,.1)}
+  nav button.on{background:#fff;color:var(--steel-d);font-weight:600}
+  button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #7fb2e5;outline-offset:2px}
+  main{max-width:1050px;margin:0 auto;padding:22px 16px 60px}
+  h2{font-size:1.3rem;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+  .grid{display:grid;gap:14px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:16px}
+  .kpi b{display:block;font-size:2rem;line-height:1.1}
+  .kpi span{color:var(--muted);font-size:.9rem}
+  .two{grid-template-columns:repeat(auto-fit,minmax(310px,1fr));margin-bottom:16px}
+  h3{font-size:1rem;margin:0 0 10px}
+  .chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.78rem;font-weight:600;color:#fff;white-space:nowrap}
+  .Crítica{background:var(--crit)} .Alta{background:var(--alta)} .Média{background:var(--media)} .Baixa{background:var(--baixa)}
+  .st{font-size:.82rem;color:var(--muted)}
+  .bar{display:flex;align-items:center;gap:10px;margin:7px 0;font-size:.92rem}
+  .bar i{display:block;height:12px;background:var(--steel);border-radius:3px;min-width:3px}
+  .bar .lb{width:150px;flex:none}
+  .alert{border-left:5px solid var(--crit);background:#fdf2f1;padding:10px 12px;border-radius:0 6px 6px 0;margin:8px 0;font-size:.92rem}
+  .empty{color:var(--muted);padding:10px 0}
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:.85rem}
+  .scroll{overflow-x:auto}
+  label{display:block;font-weight:600;margin:12px 0 4px}
+  select,input,textarea{width:100%;padding:10px;border:1px solid #b9c3cc;border-radius:6px;font:inherit;background:#fff}
+  textarea{min-height:90px;resize:vertical}
+  .row{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .check{display:flex;gap:8px;align-items:center;font-weight:400;margin-top:12px}
+  .check input{width:auto}
+  .btn{background:var(--steel);color:#fff;border:0;border-radius:6px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+  .btn:hover{background:var(--steel-d)}
+  .btn.sec{background:#fff;color:var(--steel);border:1px solid var(--steel)}
+  .btn.ok{background:var(--ok)}
+  .btn.sm{padding:6px 12px;font-size:.88rem}
+  .preview{margin-top:14px;padding:10px 12px;background:#eef3f8;border-radius:6px}
+  .msg{margin-top:14px;padding:10px 12px;border-radius:6px;background:#e6f4ea;color:#1b5e3a;display:none}
+  .oc{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+  .oc:last-child{border-bottom:0}
+  .oc p{margin:2px 0 0;color:var(--muted);font-size:.92rem}
+  .filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+  .filters select{width:auto;min-width:170px}
+  footer{text-align:center;color:var(--muted);font-size:.82rem;padding:0 16px 30px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>OTIS Ocorrências</h1>
+    <p>Registro, priorização e despacho de ocorrências em elevadores</p>
+  </div>
+  <nav id="nav">
+    <button data-tab="gestao" class="on">Gestão</button>
+    <button data-tab="nova">Nova ocorrência</button>
+    <button data-tab="tecnico">Técnico</button>
+    <button data-tab="historico">Histórico</button>
+  </nav>
+</header>
+<main id="app"></main>
+
+<script>
+// dados basicos
+var KEY = "otis_ocorrencias_v1";
+var TIPOS = ["Passageiro preso","Emergência médica (eCall Plus)","Queda de energia","Falha técnica","Solicitação de cliente"];
+var ELEVADORES = {
+  "ELV-101":"Edifício Aurora – Social A",
+  "ELV-102":"Edifício Aurora – Serviço",
+  "ELV-201":"Shopping Central – Escada rolante 2",
+  "ELV-301":"Condomínio Vila Verde – Torre 1",
+  "ELV-302":"Condomínio Vila Verde – Torre 2",
+  "ELV-401":"Hospital São Lucas – Elevador 3"
+};
+var TECNICOS = ["Carlos Mendes","Marina Alves","Rafael Souza"];
+var PESO = {"Crítica":4,"Alta":3,"Média":2,"Baixa":1};
+var tab = "gestao";
+var tecnicoAtual = TECNICOS[0];
+var filtroStatus = "", filtroTipo = "";
+
+// regra de prioridade automatica
+function calcPrioridade(tipo, parado){
+  if(tipo === "Passageiro preso" || tipo === "Emergência médica (eCall Plus)") return "Crítica";
+  if(tipo === "Queda de energia") return "Alta";
+  if(tipo === "Falha técnica") return parado ? "Alta" : "Média";
+  return "Baixa";
+}
+
+// armazenamento
+function horas(h){ return new Date(Date.now() - h*3600000).toISOString(); }
+function dadosExemplo(){
+  return [
+    {id:1,elevador:"ELV-401",tipo:"Passageiro preso",descricao:"Duas pessoas presas entre o 2º e o 3º andar.",prioridade:"Crítica",status:"Aberta",tecnico:"",criada:horas(0.5),concluida:""},
+    {id:2,elevador:"ELV-101",tipo:"Falha técnica",descricao:"Porta não fecha completamente, elevador parado no 5º andar.",prioridade:"Alta",status:"Em atendimento",tecnico:"Carlos Mendes",criada:horas(3),concluida:""},
+    {id:3,elevador:"ELV-301",tipo:"Queda de energia",descricao:"Elevador sem energia após queda geral no bloco.",prioridade:"Alta",status:"Aberta",tecnico:"",criada:horas(2),concluida:""},
+    {id:4,elevador:"ELV-102",tipo:"Falha técnica",descricao:"Ruído forte no motor durante a subida.",prioridade:"Média",status:"Aberta",tecnico:"",criada:horas(6),concluida:""},
+    {id:5,elevador:"ELV-201",tipo:"Solicitação de cliente",descricao:"Pedido de ajuste na velocidade da escada rolante.",prioridade:"Baixa",status:"Aberta",tecnico:"",criada:horas(20),concluida:""},
+    {id:6,elevador:"ELV-302",tipo:"Emergência médica (eCall Plus)",descricao:"Morador com mal-estar precisou descer até a portaria.",prioridade:"Crítica",status:"Concluída",tecnico:"Marina Alves",criada:horas(30),concluida:horas(29)},
+    {id:7,elevador:"ELV-101",tipo:"Falha técnica",descricao:"Oscilação no motor da porta.",prioridade:"Alta",status:"Concluída",tecnico:"Rafael Souza",criada:horas(96),concluida:horas(94)},
+    {id:8,elevador:"ELV-101",tipo:"Falha técnica",descricao:"Porta voltou a travar poucos dias após o conserto.",prioridade:"Alta",status:"Concluída",tecnico:"Rafael Souza",criada:horas(48),concluida:horas(45)},
+    {id:9,elevador:"ELV-201",tipo:"Falha técnica",descricao:"Degrau com folga.",prioridade:"Média",status:"Concluída",tecnico:"Marina Alves",criada:horas(120),concluida:horas(116)},
+    {id:10,elevador:"ELV-201",tipo:"Falha técnica",descricao:"Escada rolante parou sozinha.",prioridade:"Alta",status:"Concluída",tecnico:"Marina Alves",criada:horas(26),concluida:horas(22)},
+    {id:11,elevador:"ELV-301",tipo:"Solicitação de cliente",descricao:"Troca da botoeira do térreo.",prioridade:"Baixa",status:"Concluída",tecnico:"Carlos Mendes",criada:horas(72),concluida:horas(60)},
+    {id:12,elevador:"ELV-401",tipo:"Falha técnica",descricao:"Nivelamento irregular no 1º andar.",prioridade:"Média",status:"Concluída",tecnico:"Carlos Mendes",criada:horas(220),concluida:horas(215)}
+  ];
+}
+function carregar(){
+  try{
+    var s = localStorage.getItem(KEY);
+    if(s) return JSON.parse(s);
+  }catch(e){}
+  var d = dadosExemplo();
+  salvar(d);
+  return d;
+}
+function salvar(d){ try{ localStorage.setItem(KEY, JSON.stringify(d)); }catch(e){} }
+var dados = carregar();
+
+// utilidades
+function esc(t){ return String(t).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function chip(p){ return '<span class="chip '+p+'">'+p+'</span>'; }
+function atras(iso){
+  var m = Math.round((Date.now() - new Date(iso).getTime())/60000);
+  if(m < 60) return "há "+Math.max(m,1)+" min";
+  var h = Math.round(m/60);
+  if(h < 48) return "há "+h+" h";
+  return "há "+Math.round(h/24)+" dias";
+}
+function ordenar(lista){
+  return lista.slice().sort(function(a,b){
+    if(PESO[b.prioridade] !== PESO[a.prioridade]) return PESO[b.prioridade] - PESO[a.prioridade];
+    return new Date(a.criada) - new Date(b.criada);
+  });
+}
+function contar(lista, campo){
+  var r = {};
+  lista.forEach(function(o){ r[o[campo]] = (r[o[campo]]||0) + 1; });
+  return r;
+}
+// elevador com 2 ou mais falhas técnicas nos últimos 7 dias
+function reincidencias(){
+  var limite = Date.now() - 7*24*3600000, mapa = {}, saida = [];
+  dados.forEach(function(o){
+    if(o.tipo === "Falha técnica" && new Date(o.criada).getTime() >= limite){
+      (mapa[o.elevador] = mapa[o.elevador] || []).push(o);
+    }
+  });
+  Object.keys(mapa).forEach(function(id){
+    if(mapa[id].length >= 2){
+      var tecs = [];
+      mapa[id].forEach(function(o){ if(o.tecnico && tecs.indexOf(o.tecnico) < 0 && o.status === "Concluída") tecs.push(o.tecnico); });
+      saida.push({elevador:id, total:mapa[id].length, tecnicos:tecs});
+    }
+  });
+  return saida;
+}
+
+// telas
+function telaGestao(){
+  var abertas = dados.filter(function(o){ return o.status !== "Concluída"; });
+  var criticas = abertas.filter(function(o){ return o.prioridade === "Crítica"; });
+  var andamento = dados.filter(function(o){ return o.status === "Em atendimento"; });
+  var feitas = dados.filter(function(o){ return o.status === "Concluída"; });
+  var soma = 0;
+  feitas.forEach(function(o){ soma += (new Date(o.concluida) - new Date(o.criada)); });
+  var tempo = feitas.length ? (soma/feitas.length/3600000).toFixed(1).replace(".",",")+" h" : "–";
+
+  var porTipo = contar(dados, "tipo"), max = 1;
+  TIPOS.forEach(function(t){ if((porTipo[t]||0) > max) max = porTipo[t]; });
+  var barras = TIPOS.map(function(t){
+    var n = porTipo[t] || 0;
+    return '<div class="bar"><span class="lb">'+t+'</span><i style="width:'+(n/max*55)+'%"></i><b>'+n+'</b></div>';
+  }).join("");
+
+  var re = reincidencias();
+  var alertas = re.length ? re.map(function(r){
+    var quem = r.tecnicos.length ? " Técnicos que já atenderam: "+r.tecnicos.join(", ")+"." : "";
+    return '<div class="alert"><b>'+r.elevador+'</b> ('+esc(ELEVADORES[r.elevador]||"")+') teve '+r.total+' falhas nos últimos 7 dias.'+quem+' Vale checar se é problema de peça ou de treinamento.</div>';
+  }).join("") : '<p class="empty">Nenhum elevador com falhas repetidas na última semana.</p>';
+
+  var topo = ordenar(abertas).slice(0,5).map(function(o){
+    return '<tr><td>'+chip(o.prioridade)+'</td><td>'+o.elevador+'</td><td>'+o.tipo+'</td><td>'+o.status+'</td><td class="st">'+atras(o.criada)+'</td></tr>';
+  }).join("");
+
+  return '<h2>Painel de gestão</h2><p class="sub">Visão geral das ocorrências para a liderança decidir onde agir primeiro.</p>'+
+  '<div class="grid kpis">'+
+    '<div class="card kpi"><b>'+abertas.length+'</b><span>ocorrências em aberto</span></div>'+
+    '<div class="card kpi"><b style="color:var(--crit)">'+criticas.length+'</b><span>críticas sem conclusão</span></div>'+
+    '<div class="card kpi"><b>'+andamento.length+'</b><span>em atendimento agora</span></div>'+
+    '<div class="card kpi"><b>'+tempo+'</b><span>tempo médio até concluir</span></div>'+
+  '</div>'+
+  '<div class="grid two">'+
+    '<div class="card"><h3>Ocorrências por tipo</h3>'+barras+'</div>'+
+    '<div class="card"><h3>Alertas de retrabalho</h3>'+alertas+'</div>'+
+  '</div>'+
+  '<div class="card"><h3>Próximas ocorrências na fila</h3><div class="scroll"><table><tr><th>Prioridade</th><th>Elevador</th><th>Tipo</th><th>Status</th><th>Aberta</th></tr>'+
+  (topo || '<tr><td colspan="5" class="empty">Nenhuma ocorrência em aberto.</td></tr>')+'</table></div></div>';
+}
+
+function telaNova(){
+  var optsElev = Object.keys(ELEVADORES).map(function(id){ return '<option value="'+id+'">'+id+' – '+ELEVADORES[id]+'</option>'; }).join("");
+  var optsTipo = TIPOS.map(function(t){ return '<option>'+t+'</option>'; }).join("");
+  return '<h2>Registrar ocorrência</h2><p class="sub">Preencha os dados. A prioridade é definida automaticamente pelo tipo.</p>'+
+  '<div class="card"><div class="row">'+
+    '<div><label for="f-elev">Elevador</label><select id="f-elev">'+optsElev+'</select></div>'+
+    '<div><label for="f-tipo">Tipo da ocorrência</label><select id="f-tipo">'+optsTipo+'</select></div>'+
+  '</div>'+
+  '<div id="f-parado-box"><label class="check"><input type="checkbox" id="f-parado"> O equipamento está parado</label></div>'+
+  '<label for="f-desc">Descrição</label><textarea id="f-desc" placeholder="Descreva o que aconteceu e onde"></textarea>'+
+  '<div class="preview" id="f-prev"></div>'+
+  '<p><button class="btn" id="f-enviar">Registrar ocorrência</button></p>'+
+  '<div class="msg" id="f-msg"></div></div>';
+}
+function ligarNova(){
+  var tipo = document.getElementById("f-tipo"), parado = document.getElementById("f-parado");
+  function atualizar(){
+    document.getElementById("f-parado-box").style.display = tipo.value === "Falha técnica" ? "block" : "none";
+    var p = calcPrioridade(tipo.value, parado.checked);
+    document.getElementById("f-prev").innerHTML = "Prioridade definida: "+chip(p);
+  }
+  tipo.onchange = atualizar; parado.onchange = atualizar; atualizar();
+  document.getElementById("f-enviar").onclick = function(){
+    var desc = document.getElementById("f-desc").value.trim();
+    var msg = document.getElementById("f-msg");
+    msg.style.display = "block";
+    if(!desc){
+      msg.style.background = "#fdecea"; msg.style.color = "#8c1d18";
+      msg.textContent = "Escreva uma descrição para registrar a ocorrência.";
+      return;
+    }
+    var id = dados.reduce(function(m,o){ return Math.max(m,o.id); }, 0) + 1;
+    var pr = calcPrioridade(tipo.value, parado.checked);
+    dados.push({id:id, elevador:document.getElementById("f-elev").value, tipo:tipo.value, descricao:desc,
+      prioridade:pr, status:"Aberta", tecnico:"", criada:new Date().toISOString(), concluida:""});
+    salvar(dados);
+    document.getElementById("f-desc").value = "";
+    parado.checked = false; atualizar();
+    msg.style.background = "#e6f4ea"; msg.style.color = "#1b5e3a";
+    msg.textContent = "Ocorrência #"+id+" registrada com prioridade "+pr+". Ela já aparece na fila do técnico.";
+  };
+}
+
+function telaTecnico(){
+  var opts = TECNICOS.map(function(t){ return '<option'+(t===tecnicoAtual?' selected':'')+'>'+t+'</option>'; }).join("");
+  var minhas = ordenar(dados.filter(function(o){ return o.status === "Em atendimento" && o.tecnico === tecnicoAtual; }));
+  var fila = ordenar(dados.filter(function(o){ return o.status === "Aberta"; }));
+  function item(o, botao){
+    return '<div class="oc"><div><b>#'+o.id+' · '+o.elevador+'</b> '+chip(o.prioridade)+' <span class="st">'+o.tipo+' – '+atras(o.criada)+'</span>'+
+      '<p>'+esc(ELEVADORES[o.elevador]||"")+'. '+esc(o.descricao)+'</p></div>'+botao+'</div>';
+  }
+  return '<h2>Painel do técnico</h2><p class="sub">A fila mostra o que atender primeiro, da prioridade mais alta para a mais baixa.</p>'+
+  '<div class="card" style="margin-bottom:16px"><label for="t-sel" style="margin-top:0">Técnico</label><select id="t-sel" style="max-width:300px">'+opts+'</select></div>'+
+  '<div class="card" style="margin-bottom:16px"><h3>Em atendimento com você</h3>'+
+    (minhas.length ? minhas.map(function(o){ return item(o,'<button class="btn ok sm" data-concluir="'+o.id+'">Concluir</button>'); }).join("") : '<p class="empty">Você não está atendendo nenhuma ocorrência. Assuma uma da fila abaixo.</p>')+'</div>'+
+  '<div class="card"><h3>Fila de ocorrências abertas ('+fila.length+')</h3>'+
+    (fila.length ? fila.map(function(o){ return item(o,'<button class="btn sm" data-assumir="'+o.id+'">Assumir</button>'); }).join("") : '<p class="empty">Nenhuma ocorrência aguardando atendimento.</p>')+'</div>';
+}
+function ligarTecnico(){
+  document.getElementById("t-sel").onchange = function(){ tecnicoAtual = this.value; desenhar(); };
+  Array.prototype.forEach.call(document.querySelectorAll("[data-assumir]"), function(b){
+    b.onclick = function(){
+      var o = dados.filter(function(x){ return x.id == b.getAttribute("data-assumir"); })[0];
+      o.status = "Em atendimento"; o.tecnico = tecnicoAtual; salvar(dados); desenhar();
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-concluir]"), function(b){
+    b.onclick = function(){
+      var o = dados.filter(function(x){ return x.id == b.getAttribute("data-concluir"); })[0];
+      o.status = "Concluída"; o.concluida = new Date().toISOString(); salvar(dados); desenhar();
+    };
+  });
+}
+
+function telaHistorico(){
+  var lista = dados.filter(function(o){
+    return (!filtroStatus || o.status === filtroStatus) && (!filtroTipo || o.tipo === filtroTipo);
+  }).sort(function(a,b){ return new Date(b.criada) - new Date(a.criada); });
+  var sOpts = ["","Aberta","Em atendimento","Concluída"].map(function(s){ return '<option value="'+s+'"'+(s===filtroStatus?' selected':'')+'>'+(s||"Todos os status")+'</option>'; }).join("");
+  var tOpts = [""].concat(TIPOS).map(function(t){ return '<option value="'+t+'"'+(t===filtroTipo?' selected':'')+'>'+(t||"Todos os tipos")+'</option>'; }).join("");
+  var linhas = lista.map(function(o){
+    return '<tr><td>#'+o.id+'</td><td>'+o.elevador+'</td><td>'+o.tipo+'</td><td>'+chip(o.prioridade)+'</td><td>'+o.status+'</td><td>'+(esc(o.tecnico)||"–")+'</td><td class="st">'+atras(o.criada)+'</td></tr>';
+  }).join("");
+  return '<h2>Histórico de ocorrências</h2><p class="sub">Base centralizada com todas as ocorrências registradas.</p>'+
+  '<div class="filters"><select id="h-status" aria-label="Filtrar por status">'+sOpts+'</select><select id="h-tipo" aria-label="Filtrar por tipo">'+tOpts+'</select></div>'+
+  '<div class="card"><div class="scroll"><table><tr><th>Nº</th><th>Elevador</th><th>Tipo</th><th>Prioridade</th><th>Status</th><th>Técnico</th><th>Aberta</th></tr>'+
+  (linhas || '<tr><td colspan="7" class="empty">Nenhuma ocorrência com esses filtros.</td></tr>')+'</table></div></div>'+
+  '<p><button class="btn sec sm" id="h-reset">Restaurar dados de exemplo</button></p>';
+}
+function ligarHistorico(){
+  document.getElementById("h-status").onchange = function(){ filtroStatus = this.value; desenhar(); };
+  document.getElementById("h-tipo").onchange = function(){ filtroTipo = this.value; desenhar(); };
+  document.getElementById("h-reset").onclick = function(){
+    if(confirm("Apagar as ocorrências atuais e voltar aos dados de exemplo?")){ dados = dadosExemplo(); salvar(dados); desenhar(); }
+  };
+}
+
+// navegacao
+function desenhar(){
+  var app = document.getElementById("app");
+  if(tab === "gestao") app.innerHTML = telaGestao();
+  if(tab === "nova"){ app.innerHTML = telaNova(); ligarNova(); }
+  if(tab === "tecnico"){ app.innerHTML = telaTecnico(); ligarTecnico(); }
+  if(tab === "historico"){ app.innerHTML = telaHistorico(); ligarHistorico(); }
+  Array.prototype.forEach.call(document.querySelectorAll("#nav button"), function(b){
+    b.className = b.getAttribute("data-tab") === tab ? "on" : "";
+  });
+}
+Array.prototype.forEach.call(document.querySelectorAll("#nav button"), function(b){
+  b.onclick = function(){ tab = b.getAttribute("data-tab"); desenhar(); window.scrollTo(0,0); };
+});
+desenhar();
+</script>
+</body>
+</html>
 
